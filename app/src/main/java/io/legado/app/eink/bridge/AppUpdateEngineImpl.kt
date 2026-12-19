@@ -2,11 +2,14 @@ package io.legado.app.eink.bridge
 
 import android.app.DownloadManager
 import android.content.Context
+import io.legado.app.BuildConfig
+import io.legado.app.constant.AppConst
 import io.legado.app.eink.contract.AppDownloadProgress
 import io.legado.app.eink.contract.AppDownloadState
 import io.legado.app.eink.contract.AppUpdateEngine
 import io.legado.app.eink.contract.AppUpdateInfo
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.update.AppUpdate
 import io.legado.app.model.Download
 import kotlinx.coroutines.CancellationException
@@ -70,6 +73,23 @@ object AppUpdateEngineImpl : AppUpdateEngine {
         progressJob = checkScope.launch {
             pollDownloadProgress(update.downloadUrl)
         }
+    }
+
+    /**
+     * 更新后首次启动读取并消费当前版本更新日志（内置 updateLog.md）：
+     * 版本标记与完整模式 MainActivity.upVersion 共用同一 [LocalConfig.
+     * versionCode]——任一模式先进入消费后另一模式不再展示。展示口径也与
+     * 完整模式 upVersion 同款：首次打开（完整模式展示帮助）与 debug 构建
+     * 不弹日志。
+     */
+    override suspend fun consumeVersionUpdateLog(): String? {
+        val appInfo = AppConst.appInfo
+        if (LocalConfig.versionCode == appInfo.versionCode) return null
+        LocalConfig.versionCode = appInfo.versionCode
+        if (LocalConfig.isFirstOpenApp || BuildConfig.DEBUG) return null
+        return runCatching {
+            appCtx.assets.open("updateLog.md").readBytes().decodeToString()
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private val _downloadProgress = MutableStateFlow<AppDownloadProgress?>(null)

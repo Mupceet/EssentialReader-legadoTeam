@@ -29,8 +29,10 @@ import io.legado.app.eink.contract.ReaderSourceInfo
 import io.legado.app.eink.contract.ReaderStyleCatalog
 import io.legado.app.eink.contract.ReaderSyncTrigger
 import io.legado.app.eink.contract.ReaderTextStyle
-import io.legado.app.eink.contract.ReaderTipSlotTexts
+import io.legado.app.eink.contract.ReaderTipSlot
+import io.legado.app.eink.contract.ReaderTipSlots
 import io.legado.app.eink.contract.ReaderTipTypefaces
+import io.legado.app.eink.contract.ReaderTipVisual
 import io.legado.app.eink.contract.SessionShelfOpResult
 import io.legado.app.eink.contract.StartCacheResult
 import io.legado.app.exception.NoStackTraceException
@@ -63,6 +65,7 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isTrue
 import io.legado.app.utils.putPrefInt
+import io.legado.app.utils.spToPx
 import io.legado.app.utils.startActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -768,20 +771,22 @@ internal object ReaderEngineImpl : ReaderEngine {
         tipVisibility().also { syncTipExtents() }
 
     /**
-     * 页眉/页脚六槽最终显示文本（完整模式 PageView 同源解析）：槽位配置
-     * （自定义模板优先、遗留档位经 ReaderInfoTemplate.fromLegacy 折算）逐槽
-     * 经 [renderTipSlotText] 解析为纯文本。可见性不在本口径内
-     * （headerFooterVisibility 另行协商），模块按其门控绘制。
+     * 页眉/页脚六槽最终渲染槽位（完整模式 PageView 同源解析，契约 0.8.5 起
+     * 视觉跨桥）：槽位配置（自定义模板优先、遗留档位经
+     * ReaderInfoTemplate.fromLegacy 折算）逐槽经 [renderTipSlot] 解析为
+     * [ReaderTipSlot]——电量图形槽保持视觉类型（不再文本化降级），模块按
+     * 同形态绘制。可见性不在本口径内（headerFooterVisibility 另行协商），
+     * 模块按其门控绘制。
      *
      * 模块分钟级时钟高频调用：纯查询、不抛异常（读不到页面/电量给默认值），
      * 数值口径同 PageView.setProgress/upTime/upBattery（未完成章总页数带
      * `~` 前缀、电量缺数据给 100）。
      */
-    override fun headerFooterTipTexts(): ReaderTipSlotTexts {
+    override fun headerFooterTipSlots(): ReaderTipSlots {
         val values = currentReaderInfoValues()
         fun slot(template: String?, legacyTip: Int) =
-            renderTipSlotText(ReadTipConfig.effectiveTemplate(template, legacyTip), values)
-        return ReaderTipSlotTexts(
+            renderTipSlot(ReadTipConfig.effectiveTemplate(template, legacyTip), values)
+        return ReaderTipSlots(
             headerLeft = slot(ReadTipConfig.tipHeaderLeftTemplate, ReadTipConfig.tipHeaderLeft),
             headerMiddle = slot(ReadTipConfig.tipHeaderMiddleTemplate, ReadTipConfig.tipHeaderMiddle),
             headerRight = slot(ReadTipConfig.tipHeaderRightTemplate, ReadTipConfig.tipHeaderRight),
@@ -920,13 +925,22 @@ internal object ReaderEngineImpl : ReaderEngine {
     }
 
     /**
-     * 页眉/页脚有效字体：本宿主无独立页眉/页脚字体键——按契约
+     * 页眉/页脚有效字体与字号：本宿主无独立页眉/页脚字体键——按契约
      * 「跟随正文」链解析即引擎正文画笔当前字体（含 textFont 文件字体与
-     * systemTypefaces 系统预设的解析结果）。
+     * systemTypefaces 系统预设的解析结果）。字号按完整模式同款 sp→px 口径
+     * （[spToPx]，TypedValue 走 scaledDensity，含系统字体缩放）解析出像素值
+     * 随 [ReaderTipTypefaces] 跨桥，模块不再自行 sp × density；与带高实测
+     * （[measuredTipRowPx] 的 view.textSize 同 sp 值）同源同缩放口径。
      */
     override fun headerFooterTypefaces(): ReaderTipTypefaces {
         val typeface: Typeface? = ChapterProvider.contentPaint.typeface
-        return ReaderTipTypefaces(header = typeface, footer = typeface)
+        val sizePx = ReadTipConfig.tipTextSize.toFloat().spToPx()
+        return ReaderTipTypefaces(
+            header = typeface,
+            footer = typeface,
+            headerSizePx = sizePx,
+            footerSizePx = sizePx,
+        )
     }
 
     /** 字体 path → Typeface 进程级缓存（预览列表逐项加载，同路径不重复解码）。 */
@@ -1100,21 +1114,43 @@ private fun currentBodyFont(): ReaderFontSelection {
 }
 
 /**
- * 单槽模板 → 纯文本（完整模式 ReaderInfoTemplateRenderer 的文本化投影，
- * 契约 ReaderTipSlotTexts 宿主义务）：逐 part 拼接，视觉型文本化降级——
- * 电量图形给 `NN%`（时间+图形电量自然合成 `HH:mm NN%`）、章节标题给纯
- * 标题（无箭头/书名装饰，模板内容即最终文本）。BatteryIcon 逐个降级而非
- * 只取首个（经典模式同槽多图标同款全部渲染）。
+ * 单槽模板 → 契约槽位（完整模式 ReaderInfoTemplateRenderer 的契约投影，
+ * 契约 0.8.5 起 ReaderTipSlots 宿主义务）：电量图形保持视觉类型不再文本化
+ * 降级——
+ *  - `{电量图标数值}`（框内数字）→ [ReaderTipVisual.BATTERY_INNER]，与
+ *    BatteryLevelSpan(showLevel) 的框体描边+框内数值同形态；
+ *  - `{电量图标}`（框内填充）→ [ReaderTipVisual.BATTERY_ICON]，与
+ *    BatteryLevelSpan(showLevel=false) 的框体描边+按电量填充同形态；
+ *  - 同槽还含文本部件时（如遗留「时间+电量」档折叠模板 `{时间}  {电量图标}`）
+ *    投 [ReaderTipVisual.BATTERY_INNER] 随行携带文本——模块 BATTERY_ICON/
+ *    BATTERY_OUTER 不绘制槽位文本，保文本只能走框内数字形态（MD3 系参考
+ *    宿主 timeBattery→BATTERY_INNER 同构；完整模式的填充条在此改绘为框内
+ *    数值，有意偏差，墨水屏口径数字比填充条更易读）；
+ *  - 纯文本槽 → [ReaderTipVisual.TEXT]（`{电量}` 本就是 `NN%` 文本），
+ *    空文本 = null（不绘制）。
+ *
+ * 同槽多个电量部件取首个（模块单图形槽；完整模式逐个全画，有意偏差）。
  *
  * 「同型多槽只取首个」为 MD3 系完整模式工厂的 seen 去重语义（契约 KDoc
  * 镜像其形态）；本宿主完整模式 PageView 六槽独立渲染无去重——按本宿主
  * 完整模式同款保留重复（「完整模式同款槽位规则」以本宿主为准），用户
  * 有意重复配置不被吞。
  */
-internal fun renderTipSlotText(template: String, values: ReaderInfoValues): String =
-    ReaderInfoTemplate.parse(template, values).joinToString(separator = "") { part ->
-        when (part) {
-            is ReaderInfoPart.Text -> part.value
-            is ReaderInfoPart.BatteryIcon -> "${part.level}%"
-        }
+internal fun renderTipSlot(template: String, values: ReaderInfoValues): ReaderTipSlot? {
+    val parts = ReaderInfoTemplate.parse(template, values)
+    val battery = parts.filterIsInstance<ReaderInfoPart.BatteryIcon>().firstOrNull()
+    val text = parts.filterIsInstance<ReaderInfoPart.Text>()
+        .joinToString(separator = "") { it.value }
+    if (battery == null) {
+        return ReaderTipSlot(text = text).takeIf { text.isNotEmpty() }
     }
+    return ReaderTipSlot(
+        text = text,
+        visual = if (text.isEmpty() && !battery.showLevel) {
+            ReaderTipVisual.BATTERY_ICON
+        } else {
+            ReaderTipVisual.BATTERY_INNER
+        },
+        batteryPercent = battery.level,
+    )
+}
