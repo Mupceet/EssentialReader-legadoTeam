@@ -1,19 +1,19 @@
 {
-  "tag_name": "3.26112112",
-  "name": "moben-legado_3.26112112",
-  "body": "本次更新：纯净模式页眉页脚遵从「阅读信息」配置并恢复分隔线设置，支持「文字下划线」渲染，书架排序与完整模式同序，新增网络恢复自愈，修复标记操作整页跳动等多处问题。\n\n- 纯净模式页眉页脚内容遵从「阅读信息」配置：页眉/页脚各三槽（时间、电量、页码、书名、章节名、进度、自定义模板等）与阅读界面同款渲染，此前固定为「时间/电量」与「章节名/页码进度」；电量图标以百分比文本显示\n- 纯净模式页眉/页脚分隔线设置恢复生效，与阅读界面共享同一开关\n- 纯净模式支持「文字下划线」：按当前配置呈现实线/虚线/双线（点状线显示为虚线、波浪线显示为实线），且与高亮规则、笔记下划线同位置时自动让位，不再叠加双线；阅读界面同样修复双线并行问题\n- 书架排序修复：纯净模式平铺/筛选/分组内书籍与分组封面排序遵从完整模式的排序档设置（组覆盖、全局兜底），两界面同序\n- 网络恢复自愈：断网导致的「获取正文失败」「详情页出错」，重新联网后自动重载恢复，无需手动刷新\n- 修复纯净模式长按画线、写想法、删除标记后整页跳动的问题，标记操作即时生效\n- 修复书架单本目录刷新按钮可能永久置灰的问题；纯净模式锁屏回前台后页眉时间与电量立即刷新",
+  "tag_name": "3.26122021",
+  "name": "moben-legado_3.26122021",
+  "body": "本次更新：纯净模式电量图标图形化、标准翻页键全局生效、书签折角角标、更新后自动展示更新日志，修复横屏屏保方向与 WebDAV 密码保存等问题。\n\n- 纯净模式页眉/页脚电量图标改为图形渲染：框内数值与电量格填充两种形态与阅读界面一致（此前一律显示为百分比文本）；页眉/页脚字号跟随设置并支持系统字体缩放\n- 标准翻页键（PageUp/PageDown、方向键上/左上一页、下/右下一页）在纯净模式全局生效，修复书架、目录、搜索等列表页翻页键无反应的问题；空格键不再误触发翻页\n- 纯净模式书签角标改为折角样式：贴屏幕顶部并避让状态栏，点击页角书签可直接切换书签，锁屏屏保同步显示\n- 更新后首次启动自动展示本版更新日志：与阅读界面共用同一条版本记录，任一界面查看后不再重复弹出\n- 修复横屏（跟随系统方向）时锁屏屏保画面方向错位的问题\n- 修复「备份与恢复」页保存 WebDAV 账号密码后密码被清空、需反复重输的问题",
   "prerelease": false,
   "assets": [
     {
-      "browser_download_url": "https://github.com/Mupceet/EssentialReader-legadoTeam/releases/download/3.26112112/moben-legado_3.26112112_universal_vc38555.apk",
+      "browser_download_url": "https://github.com/Mupceet/EssentialReader-legadoTeam/releases/download/3.26122021/moben-legado_3.26122021_universal_vc38559.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-11-21T04:23:13Z",
+      "created_at": "2026-12-20T13:20:30Z",
       "download_count": 0,
-      "id": 774400844,
-      "name": "moben-legado_3.26112112_universal_vc38555.apk",
-      "size": 29161207,
+      "id": 910771009,
+      "name": "moben-legado_3.26122021_universal_vc38559.apk",
+      "size": 29178832,
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Mupceet/EssentialReader-legadoTeam/releases/assets/774400844"
+      "url": "https://api.github.com/repos/Mupceet/EssentialReader-legadoTeam/releases/assets/910771009"
     }
   ]
 }
